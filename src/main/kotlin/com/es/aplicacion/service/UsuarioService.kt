@@ -49,6 +49,7 @@ class UsuarioService(
             .build()
     }
 
+    /** Public sign-up always creates regular users. Admin rights are granted directly in the database. */
     fun insertUser(usuarioInsertadoDTO: UsuarioRegisterDTO) : UsuarioDTO {
 
         if (usuarioInsertadoDTO.username.isBlank() || usuarioInsertadoDTO.password.isBlank() || usuarioInsertadoDTO.email.isBlank()) {
@@ -74,7 +75,7 @@ class UsuarioService(
                 username = usuarioInsertadoDTO.username,
                 password = passwordEncoder.encode(usuarioInsertadoDTO.password),
                 email = usuarioInsertadoDTO.email,
-                roles = usuarioInsertadoDTO.rol
+                roles = ROL_POR_DEFECTO
             )
         )
 
@@ -82,7 +83,7 @@ class UsuarioService(
             username = usuarioInsertadoDTO.username,
             email = usuarioInsertadoDTO.email,
             librosfav = mutableListOf(),
-            rol = usuarioInsertadoDTO.rol,
+            rol = ROL_POR_DEFECTO,
             avatar = "68402c80be43b505fe8a2c78"
         )
         return usuario
@@ -227,5 +228,9 @@ class UsuarioService(
         usuario.avatar = avatar._id
         usuarioRepository.save(usuario)
         return "Actualizado con exito."
+    }
+
+    private companion object {
+        const val ROL_POR_DEFECTO = "USER"
     }
 }
