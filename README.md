@@ -28,7 +28,7 @@ Proyecto final de ciclo (TFG) de Francisco José Batista de los Santos.
 | Seguridad | Spring Security, OAuth2 Resource Server, JWT firmado con RSA |
 | Pagos | Stripe |
 | Documentación | springdoc OpenAPI y Swagger UI |
-| Pruebas | JUnit 5 y Mockito (67 tests) |
+| Pruebas | JUnit 5 y Mockito (68 tests) |
 | Despliegue | Docker y Render |
 
 ## Arquitectura
@@ -86,6 +86,10 @@ Los errores devuelven un JSON uniforme con los códigos `400`, `401`, `403`, `40
 - La compra se registra y el stock baja solo si Stripe responde `paid`.
 - Ese identificador es la clave única de la compra: repetir la confirmación no la duplica.
 
+## Administradores
+
+El registro público crea siempre usuarios normales. Para dar permisos de administrador, cambia el campo `roles` del usuario a `ADMIN` en la base de datos.
+
 ## Cómo ejecutarlo
 
 Requisitos: JDK 17, una instancia de MongoDB y una clave de prueba de Stripe.
@@ -108,7 +112,9 @@ openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt -in keypair.pem -out priv
 
 La API queda en `http://localhost:8080` y Swagger en `/swagger-ui/index.html`.
 
-**Docker.** Genera el WAR con `./gradlew bootWar` y construye la imagen con el `dockerfile` incluido.
+**Docker.** `docker build -f dockerfile -t leafread-api .` compila el proyecto y crea la imagen, sin claves dentro.
+
+**Despliegue.** `render.yaml` define el servicio en Render. Necesita las variables `MONGO_URI`, `KEYSECRETA` (clave de Stripe), `RSA_PRIVATE_KEY` y `RSA_PUBLIC_KEY` (en formato PEM).
 
 ## Pruebas
 
@@ -116,7 +122,7 @@ La API queda en `http://localhost:8080` y Swagger en `/swagger-ui/index.html`.
 ./gradlew test
 ```
 
-67 pruebas unitarias sobre los servicios de usuarios, libros, compras, valoraciones y avatares. GitHub Actions compila el proyecto y las ejecuta en cada PR y en cada push a `main`.
+68 pruebas unitarias sobre los servicios de usuarios, libros, compras, valoraciones y avatares. GitHub Actions compila el proyecto y las ejecuta en cada PR y en cada push a `main`.
 
 ![Tests de usuario](src/main/resources/imagenes/testUsuario.png)
 ![Tests de compra](src/main/resources/imagenes/testCompra.png)

@@ -28,3 +28,11 @@ jobs:
         with:
           name: test-report
           path: build/reports/tests/test
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build Docker image
+        run: docker build -f dockerfile -t leafread-api .
