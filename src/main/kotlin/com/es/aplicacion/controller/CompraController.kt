@@ -3,7 +3,6 @@
 import com.es.aplicacion.model.Compra
 import com.es.aplicacion.service.CompraService
 import com.es.aplicacion.service.LibroService
-import com.es.aplicacion.service.PaymentService
 import com.es.aplicacion.service.UsuarioService
 import com.stripe.model.checkout.Session
 import io.swagger.v3.oas.annotations.Operation
@@ -19,9 +18,6 @@ import org.springframework.web.bind.annotation.*
 class CompraController{
 
     @Autowired
-    private lateinit var paymentService: PaymentService
-
-    @Autowired
     private lateinit var compraService: CompraService
 
     @Operation(
@@ -30,7 +26,7 @@ class CompraController{
     )
     @PostMapping("/checkout")
     fun crearCheckoutSession(@RequestBody compra: Compra, authentication: Authentication): Map<String, String> {
-        val session = paymentService.crearCheckoutSession(compra)
+        val session = compraService.crearCheckout(compra, authentication.name)
         return mapOf(
             "sessionId" to session.id,
             "url" to session.url
@@ -42,19 +38,19 @@ class CompraController{
         description = "Devuelve el estado actual de una sesión de pago en Stripe usando su ID"
     )
     @GetMapping("/estado/{sessionId}")
-    fun obtenerEstadoPago(@PathVariable sessionId: String): Map<String, String> {
-        val estado = paymentService.obtenerEstadoPago(sessionId)
+    fun obtenerEstadoPago(@PathVariable sessionId: String, authentication: Authentication): Map<String, String> {
+        val estado = compraService.obtenerEstadoPago(sessionId, authentication.name)
         return mapOf("estatus" to estado)
     }
 
     @Operation(
         summary = "Registrar ticket de compra",
-        description = "Guarda un ticket de compra en base de datos tras completarse el pago"
+        description = "Comprueba el pago en Stripe y registra la compra y el stock. Repetir la llamada no duplica nada"
     )
     @PostMapping("/ticket")
-    fun addTicketCompra(@RequestBody compra: Compra, authentication: Authentication): Map<String, Boolean> {
-        val ticket = compraService.addTicketCompra(compra)
-        return mapOf("creado" to ticket)
+    fun addTicketCompra(authentication: Authentication): Map<String, Boolean> {
+        compraService.confirmarPago(authentication.name)
+        return mapOf("creado" to true)
     }
 
     @Operation(
@@ -81,15 +77,11 @@ class CompraController{
 
     @Operation(
         summary = "Realizar compra y actualizar stock",
-        description = "Actualiza el stock de los libros tras realizar una compra"
+        description = "Equivale a registrar el ticket: solo tiene efecto si Stripe confirma el pago"
     )
     @PostMapping("/actualizar-stock")
-    fun realizarCompra(
-        @RequestBody compra: Compra,
-        authentication: Authentication
-    ): ResponseEntity<String> {
-
-        compraService.actualizarStock(compra, authentication)
+    fun realizarCompra(authentication: Authentication): ResponseEntity<String> {
+        compraService.confirmarPago(authentication.name)
         return ResponseEntity.ok("Compra realizada correctamente.")
     }
 

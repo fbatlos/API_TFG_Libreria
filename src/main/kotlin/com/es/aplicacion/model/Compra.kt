@@ -1,6 +1,8 @@
 ﻿package com.es.aplicacion.model
 
 import com.es.aplicacion.dto.LibroDTO
+import com.fasterxml.jackson.annotation.JsonIgnore
+import org.springframework.data.annotation.Id
 import org.springframework.data.mongodb.core.mapping.Document
 import io.swagger.v3.oas.annotations.media.Schema
 
@@ -20,7 +22,12 @@ data class Compra(
 
     @Schema(description = "Dirección de envío para la compra")
     val direccion: Direccion
-)
+) {
+    /** Stripe session id. Being the primary key, a payment can only be registered once. */
+    @Id
+    @get:JsonIgnore
+    var id: String? = null
+}
 
 @Schema(description = "Modelo que representa un item dentro de una compra.")
 data class ItemCompra(
