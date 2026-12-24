@@ -14,9 +14,6 @@ data class UsuarioRegisterDTO(
     val password: String,
 
     @Schema(description = "Repetición de la contraseña para confirmación", example = "Password123!")
-    val passwordRepeat: String,
-
-    @Schema(description = "Rol del usuario", example = "USER")
-    val rol: String? = "USER"
+    val passwordRepeat: String
 )
 

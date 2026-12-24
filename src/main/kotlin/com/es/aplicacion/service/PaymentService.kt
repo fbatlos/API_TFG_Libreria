@@ -5,53 +5,51 @@ import com.es.aplicacion.model.Compra
 import com.es.aplicacion.model.ItemCompra
 import com.stripe.model.checkout.Session
 import com.stripe.param.checkout.SessionCreateParams
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 @Service
-class PaymentService {
+class PaymentService(
+    @Value("\${stripe.success-url}")
+    private val successUrl: String,
+    @Value("\${stripe.cancel-url}")
+    private val cancelUrl: String
+) {
 
     fun crearCheckoutSession(compra: Compra): Session {
-        val total = compra.items.sumOf { it.libro.precio?.toDouble()?.times(it.cantidad) ?: 0.0 }
-        compra.items = compra.items.toMutableList()
-
-        if (total <= 50){
-            (compra.items as MutableList<ItemCompra>).add(ItemCompra(LibroDTO(null,"Envio",5.99,"eur"),1))
-        }
-
-        val lineItems = compra.items.map { (libro, cantidad) -> buildSession(libro, cantidad) }
-
         val paramsBuilder = SessionCreateParams.builder()
             .setMode(SessionCreateParams.Mode.PAYMENT)
-            .setSuccessUrl("https://gainful-melon-timpani.glitch.me/paginaExito.html")
-            .setCancelUrl("https://gainful-melon-timpani.glitch.me/paginaFallo.html")
+            .setSuccessUrl(successUrl)
+            .setCancelUrl(cancelUrl)
 
+        itemsConEnvio(compra).forEach { (libro, cantidad) -> paramsBuilder.addLineItem(buildSession(libro, cantidad)) }
 
-        lineItems.forEach { paramsBuilder.addLineItem(it) }
-
-        val params = paramsBuilder.build()
-
-        return Session.create(params)
+        return Session.create(paramsBuilder.build())
     }
 
-    fun obtenerEstadoPago(sesion:String):String {
-        val resource =
-            Session.retrieve(
-                sesion
-            )
-        println(resource)
-        return resource.paymentStatus
+    fun obtenerEstadoPago(sesion: String): String {
+        return Session.retrieve(sesion).paymentStatus
     }
 
 }
 
+/** Shipping is only charged in Stripe; it is not a book, so it is not added to the purchase. */
+fun itemsConEnvio(compra: Compra): List<ItemCompra> {
+    val total = compra.items.sumOf { it.libro.precio * it.cantidad }
+    return if (total <= 50) compra.items + ItemCompra(LibroDTO(null, "Envio", 5.99, "eur"), 1) else compra.items
+}
+
 fun buildSession(libro: LibroDTO, cantidad: Int): SessionCreateParams.LineItem {
-    println(libro.precio.toLong())
+    val centimos = BigDecimal.valueOf(libro.precio).movePointRight(2).setScale(0, RoundingMode.HALF_UP).toLong()
+
     return SessionCreateParams.LineItem.builder()
         .setQuantity(cantidad.toLong())
         .setPriceData(
             SessionCreateParams.LineItem.PriceData.builder()
                 .setCurrency("eur")
-                .setUnitAmount((libro.precio?.times(100)?.toLong() ?: 0L))
+                .setUnitAmount(centimos)
                 .setProductData(
                     SessionCreateParams.LineItem.PriceData.ProductData.builder()
                         .setName(libro.titulo)

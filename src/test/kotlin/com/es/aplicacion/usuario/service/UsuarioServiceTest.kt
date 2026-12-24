@@ -96,7 +96,7 @@ class UsuarioServiceTest {
 
  @Test
  fun `insertUser lanza BadRequest si campos vacios`() {
-  val dto = UsuarioRegisterDTO("", "", "", "", "")
+  val dto = UsuarioRegisterDTO("", "", "", "")
 
   val ex = assertThrows<BadRequest> {
    usuarioService.insertUser(dto)
@@ -107,7 +107,7 @@ class UsuarioServiceTest {
 
  @Test
  fun `insertUser lanza BadRequest si contraseñas distintas`() {
-  val dto = UsuarioRegisterDTO("user", "pass", "email@test.com", "USER", "otra")
+  val dto = UsuarioRegisterDTO("user", "pass", "email@test.com", "USER")
 
   val ex = assertThrows<BadRequest> {
    usuarioService.insertUser(dto)
@@ -118,7 +118,7 @@ class UsuarioServiceTest {
 
  @Test
  fun `insertUser lanza BadRequest si email invalido`() {
-  val dto = UsuarioRegisterDTO("user", "pass", "invalido", "invalido", "pass")
+  val dto = UsuarioRegisterDTO("user", "pass", "invalido", "invalido")
 
   val ex = assertThrows<BadRequest> {
    usuarioService.insertUser(dto)

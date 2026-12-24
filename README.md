@@ -1,12 +1,14 @@
 # LeafRead API
 
+[![CI](https://github.com/fbatlos/API_TFG_Libreria/actions/workflows/ci.yml/badge.svg)](https://github.com/fbatlos/API_TFG_Libreria/actions/workflows/ci.yml)
+
 API REST de una librería online, hecha con **Kotlin y Spring Boot**. Gestiona usuarios, catálogo, carrito, compras con pago por Stripe, valoraciones y tickets de soporte. Es el backend de la app [KotlinLibreriaKMP](https://github.com/fbatlos/KotlinLibreriaKMP) (Android y escritorio).
 
 Proyecto final de ciclo (TFG) de Francisco José Batista de los Santos.
 
 ![Swagger UI](src/main/resources/imagenes/demostracionSwagger.png)
 
-**Documentación interactiva:** [Swagger UI en Render](https://api-tfg.onrender.com/swagger-ui/index.html#/). El servicio está en un plan gratuito, así que la primera petición puede tardar en despertar.
+**Documentación de la API:** [consúltala aquí](https://fbatlos.github.io/Portafolio-Web/leafread-api/), sin esperas. Es una copia fija del contrato OpenAPI, solo de lectura. La versión desplegada está en [Render](https://api-tfg.onrender.com/swagger-ui/index.html), en un plan gratuito que puede tardar más de un minuto en despertar.
 
 ## Qué hace
 
@@ -26,7 +28,7 @@ Proyecto final de ciclo (TFG) de Francisco José Batista de los Santos.
 | Seguridad | Spring Security, OAuth2 Resource Server, JWT firmado con RSA |
 | Pagos | Stripe |
 | Documentación | springdoc OpenAPI y Swagger UI |
-| Pruebas | JUnit 5 y Mockito (55 tests) |
+| Pruebas | JUnit 5 y Mockito (68 tests) |
 | Despliegue | Docker y Render |
 
 ## Arquitectura
@@ -61,10 +63,10 @@ config       OpenAPI y Stripe
 | PUT, DELETE | `/libros/admin/libros/{id}` | Editar y borrar libro | Admin |
 | POST | `/compra/checkout` | Crear sesión de pago | Usuario |
 | GET | `/compra/estado/{sessionId}` | Estado del pago | Usuario |
-| POST | `/compra/ticket` | Registrar ticket de compra | Usuario |
+| POST | `/compra/ticket` | Confirmar el pago y registrar la compra | Usuario |
 | GET | `/compra/tickets` | Tickets del usuario | Usuario |
 | GET | `/compra/admin/tickets` | Todos los tickets | Admin |
-| POST | `/compra/actualizar-stock` | Actualizar stock tras la compra | Usuario |
+| POST | `/compra/actualizar-stock` | Igual que `/compra/ticket`; se mantiene por compatibilidad con la app | Usuario |
 | GET | `/valoracion/{libro_id}` | Valoraciones de un libro | Público |
 | POST | `/valoracion/add` | Valorar un libro comprado | Usuario |
 | GET | `/valoracion/mis-valoraciones` | Mis valoraciones | Usuario |
@@ -76,6 +78,17 @@ config       OpenAPI y Stripe
 | DELETE | `/ticket/admin/ticket/{id}` | Borrar ticket de duda | Admin |
 
 Los errores devuelven un JSON uniforme con los códigos `400`, `401`, `403`, `404` y `409` según el caso.
+
+## Cómo se protege el pago
+
+- El cliente solo elige libros, cantidades y dirección. El precio sale de la base de datos y el comprador, del token.
+- Al crear el checkout se guarda un pedido pendiente con el identificador de la sesión de Stripe.
+- La compra se registra y el stock baja solo si Stripe responde `paid`.
+- Ese identificador es la clave única de la compra: repetir la confirmación no la duplica.
+
+## Administradores
+
+El registro público crea siempre usuarios normales. Para dar permisos de administrador, cambia el campo `roles` del usuario a `ADMIN` en la base de datos.
 
 ## Cómo ejecutarlo
 
@@ -99,7 +112,9 @@ openssl pkcs8 -topk8 -inform PEM -outform PEM -nocrypt -in keypair.pem -out priv
 
 La API queda en `http://localhost:8080` y Swagger en `/swagger-ui/index.html`.
 
-**Docker.** Genera el WAR con `./gradlew bootWar` y construye la imagen con el `dockerfile` incluido.
+**Docker.** `docker build -f dockerfile -t leafread-api .` compila el proyecto y crea la imagen, sin claves dentro.
+
+**Despliegue.** `render.yaml` define el servicio en Render. Necesita las variables `MONGO_URI`, `KEYSECRETA` (clave de Stripe), `RSA_PRIVATE_KEY` y `RSA_PUBLIC_KEY` (en formato PEM).
 
 ## Pruebas
 
@@ -107,7 +122,7 @@ La API queda en `http://localhost:8080` y Swagger en `/swagger-ui/index.html`.
 ./gradlew test
 ```
 
-55 pruebas unitarias sobre los servicios de usuarios, libros, compras, valoraciones y avatares.
+68 pruebas unitarias sobre los servicios de usuarios, libros, compras, valoraciones y avatares. GitHub Actions compila el proyecto y las ejecuta en cada PR y en cada push a `main`.
 
 ![Tests de usuario](src/main/resources/imagenes/testUsuario.png)
 ![Tests de compra](src/main/resources/imagenes/testCompra.png)
@@ -115,7 +130,7 @@ La API queda en `http://localhost:8080` y Swagger en `/swagger-ui/index.html`.
 ## Mejoras previstas
 
 - Pruebas de integración de los controladores, en especial de las reglas de acceso por rol.
-- GitHub Actions para compilar y lanzar los tests en cada PR.
+- Webhook de Stripe, para confirmar el pago aunque el usuario no vuelva a la app.
 - Medición de cobertura.
 - Perfiles de configuración por entorno.
 - Paginación en el listado de libros.

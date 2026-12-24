@@ -1,0 +1,19 @@
+# Render Blueprint. Secrets (sync: false) are typed in the Render dashboard, never stored here.
+services:
+  - type: web
+    name: leafread-api
+    runtime: docker
+    dockerfilePath: ./dockerfile
+    plan: free
+    region: frankfurt
+    branch: main
+    healthCheckPath: /v3/api-docs
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: KEYSECRETA
+        sync: false
+      - key: RSA_PRIVATE_KEY
+        sync: false
+      - key: RSA_PUBLIC_KEY
+        sync: false
