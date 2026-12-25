@@ -8,7 +8,7 @@ Proyecto final de ciclo (TFG) de Francisco José Batista de los Santos.
 
 ![Swagger UI](src/main/resources/imagenes/demostracionSwagger.png)
 
-**Documentación de la API:** [consúltala aquí](https://fbatlos.github.io/Portafolio-Web/leafread-api/), sin esperas. Es una copia fija del contrato OpenAPI, solo de lectura. La versión desplegada está en [Render](https://api-tfg.onrender.com/swagger-ui/index.html), en un plan gratuito que puede tardar más de un minuto en despertar.
+**Documentación de la API:** [consúltala aquí](https://fbatlos.github.io/Portafolio-Web/leafread-api/), sin esperas. Es una copia fija del contrato OpenAPI, solo de lectura. La versión desplegada está en [Render](https://api-tfg-libreria.onrender.com/swagger-ui/index.html), en un plan gratuito que puede tardar más de un minuto en despertar.
 
 ## Qué hace
 
