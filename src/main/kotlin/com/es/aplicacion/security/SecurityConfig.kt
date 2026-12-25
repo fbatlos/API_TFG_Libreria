@@ -45,6 +45,7 @@ class SecurityConfig {
                     "/v3/api-docs/**",
                     "/swagger-ui/**"
                 ).permitAll()
+                .requestMatchers("/valoracion/mis-valoraciones").authenticated()
                 .requestMatchers(HttpMethod.GET,"/valoracion/{libro_id}").permitAll()
                 .requestMatchers(HttpMethod.POST,"/libros/admin/libro").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT,"/libros/admin/libros/{id}").hasRole("ADMIN")

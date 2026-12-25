@@ -1,5 +1,7 @@
 ﻿package com.es.aplicacion.controller
 
+import com.es.aplicacion.dto.ValoracionRequest
+import com.es.aplicacion.dto.ValoracionUpdate
 import com.es.aplicacion.model.Usuario
 import com.es.aplicacion.model.Valoracion
 import com.es.aplicacion.service.ValoracionService
@@ -33,14 +35,27 @@ class ValoracionController {
 
     @Operation(
         summary = "Añadir una valoración",
-        description = "Permite a un usuario autenticado añadir una nueva valoración a un libro"
+        description = "Permite a un usuario autenticado opinar una vez sobre un libro que ha comprado"
     )
     @PostMapping("/add")
     fun addValoracion(
-        @RequestBody valoracion: Valoracion,
+        @RequestBody datos: ValoracionRequest,
         authentication: Authentication
     ): ResponseEntity<String> {
-        return ResponseEntity(valoracionService.addValoracion(valoracion),HttpStatus.CREATED)
+        return ResponseEntity(valoracionService.addValoracion(datos, authentication.name),HttpStatus.CREATED)
+    }
+
+    @Operation(
+        summary = "Editar una valoración",
+        description = "Cambia la nota y el comentario de una valoración propia"
+    )
+    @PutMapping("/{idValoracion}")
+    fun editValoracion(
+        @PathVariable(value = "idValoracion") idValoracion: String,
+        @RequestBody datos: ValoracionUpdate,
+        authentication: Authentication
+    ): ResponseEntity<Valoracion> {
+        return ResponseEntity(valoracionService.editValoracion(idValoracion, datos, authentication.name), HttpStatus.OK)
     }
 
     @Operation(
@@ -66,15 +81,5 @@ class ValoracionController {
     ): ResponseEntity<List<Valoracion>>{
         val valoraciones = valoracionService.getMisValoraciones(authentication)
         return ResponseEntity(valoraciones,HttpStatus.OK)
-    }
-
-    @Operation(
-        summary = "Generar valoraciones de prueba",
-        description = "Genera valoraciones aleatorias de prueba en la base de datos (solo para testing y para que existan datoss con los que trabajar)"
-    )
-    @PostMapping("/poblar")
-    fun poblarValoraciones(): ResponseEntity<String> {
-        //valoracionService.poblarValoracionesAleatorias()
-        return ResponseEntity("Valoraciones aleatorias generadas", HttpStatus.CREATED)
     }
 }

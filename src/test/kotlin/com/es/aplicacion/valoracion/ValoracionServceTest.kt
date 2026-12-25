@@ -1,8 +1,11 @@
 ﻿package com.es.aplicacion.valoracion
 
 import com.es.aplicacion.dto.LibroDTO
+import com.es.aplicacion.dto.ValoracionRequest
+import com.es.aplicacion.dto.ValoracionUpdate
 import com.es.aplicacion.error.exception.BadRequest
 import com.es.aplicacion.error.exception.Conflict
+import com.es.aplicacion.error.exception.Forbidden
 import com.es.aplicacion.error.exception.NotFound
 import com.es.aplicacion.error.exception.UnauthorizedException
 import com.es.aplicacion.model.*
@@ -23,6 +26,8 @@ import org.mockito.Mock
 import org.mockito.Mockito.mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.never
 import org.mockito.kotlin.doNothing
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -73,6 +78,8 @@ class ValoracionServiceTest {
         comentario = "Excelente"
     )
 
+    val peticion = ValoracionRequest(libroId, 5, "  Excelente ")
+
     // A purchase that contains the book, required to be allowed to review it
     val compraConLibro = Compra(
         usuarioName = usuarioName,
@@ -111,10 +118,13 @@ class ValoracionServiceTest {
         whenever(compraRepository.findByUsuarioName(usuarioName)).thenReturn(listOf(compraConLibro))
         whenever(valoracionRepository.findByLibroidAndUsuarioName(libroId, usuarioName)).thenReturn(Optional.empty())
 
-        val msg = valoracionService.addValoracion(valoracionMock)
+        val msg = valoracionService.addValoracion(peticion, usuarioName)
 
         assertEquals("Valoración añadida con éxito", msg)
-        verify(valoracionRepository).save(valoracionMock)
+        val guardada = argumentCaptor<Valoracion>()
+        verify(valoracionRepository).save(guardada.capture())
+        assertEquals(usuarioName, guardada.firstValue.usuarioName)
+        assertEquals("Excelente", guardada.firstValue.comentario)
         verify(libroRepository).save(libroMock)
     }
 
@@ -124,7 +134,7 @@ class ValoracionServiceTest {
         whenever(usuarioRepository.findByUsername(usuarioName)).thenReturn(Optional.empty())
 
         val ex = assertThrows<BadRequest> {
-            valoracionService.addValoracion(valoracionMock)
+            valoracionService.addValoracion(peticion, usuarioName)
         }
 
         assertEquals("Id Usuario no registrada.", ex.message)
@@ -136,7 +146,7 @@ class ValoracionServiceTest {
         whenever(libroRepository.findById(libroId)).thenReturn(Optional.empty())
 
         val ex = assertThrows<BadRequest> {
-            valoracionService.addValoracion(valoracionMock)
+            valoracionService.addValoracion(peticion, usuarioName)
         }
 
         assertEquals("Libro no registrado.", ex.message)
@@ -144,21 +154,21 @@ class ValoracionServiceTest {
 
     @Test
     fun `addValoracion lanza BadRequest si valoracion o comentario invalidos`() {
-        val invalido = valoracionMock.copy(valoracion = -1)
+        val invalido = peticion.copy(valoracion = -1)
         whenever(usuarioRepository.findByUsername(usuarioName)).thenReturn(Optional.of(usuarioMock))
         whenever(libroRepository.findById(libroId)).thenReturn(Optional.of(libroMock))
         whenever(compraRepository.findByUsuarioName(usuarioName)).thenReturn(listOf(compraConLibro))
 
         val ex = assertThrows<BadRequest> {
-            valoracionService.addValoracion(invalido)
+            valoracionService.addValoracion(invalido, usuarioName)
         }
-        assertEquals("Un valor no es válido.", ex.message)
+        assertEquals("La nota debe estar entre 1 y 5.", ex.message)
 
-        val invalidoComentario = valoracionMock.copy(comentario = "")
+        val invalidoComentario = peticion.copy(comentario = "")
         val ex2 = assertThrows<BadRequest> {
-            valoracionService.addValoracion(invalidoComentario)
+            valoracionService.addValoracion(invalidoComentario, usuarioName)
         }
-        assertEquals("Un valor no es válido.", ex2.message)
+        assertEquals("El comentario debe tener entre 4 y 1000 caracteres.", ex2.message)
     }
 
     @Test
@@ -169,7 +179,7 @@ class ValoracionServiceTest {
         whenever(valoracionRepository.findByLibroidAndUsuarioName(libroId, usuarioName)).thenReturn(Optional.of(valoracionMock))
 
         val ex = assertThrows<Conflict> {
-            valoracionService.addValoracion(valoracionMock)
+            valoracionService.addValoracion(peticion, usuarioName)
         }
         assertEquals("Ya has dado tu valoración a este libro.", ex.message)
     }
@@ -248,4 +258,85 @@ class ValoracionServiceTest {
         assertEquals("Usuario no encontrado.", ex.message)
     }
 
+    private fun puedeOpinar() {
+        whenever(usuarioRepository.findByUsername(usuarioName)).thenReturn(Optional.of(usuarioMock))
+        whenever(libroRepository.findById(libroId)).thenReturn(Optional.of(libroMock))
+        whenever(compraRepository.findByUsuarioName(usuarioName)).thenReturn(listOf(compraConLibro))
+    }
+
+    @Test
+    fun `la nota va de 1 a 5`() {
+        puedeOpinar()
+
+        listOf(0, 6, 900).forEach { nota ->
+            assertThrows<BadRequest> { valoracionService.addValoracion(peticion.copy(valoracion = nota), usuarioName) }
+        }
+        verify(valoracionRepository, never()).save(any())
+    }
+
+    @Test
+    fun `el comentario no puede ser solo espacios ni pasar de 1000 caracteres`() {
+        puedeOpinar()
+
+        listOf("     ", "abc", "a".repeat(1001)).forEach { texto ->
+            assertThrows<BadRequest> { valoracionService.addValoracion(peticion.copy(comentario = texto), usuarioName) }
+        }
+        verify(valoracionRepository, never()).save(any())
+    }
+
+    @Test
+    fun `no se puede opinar sin haber comprado el libro`() {
+        whenever(usuarioRepository.findByUsername(usuarioName)).thenReturn(Optional.of(usuarioMock))
+        whenever(libroRepository.findById(libroId)).thenReturn(Optional.of(libroMock))
+        whenever(compraRepository.findByUsuarioName(usuarioName)).thenReturn(emptyList())
+
+        val ex = assertThrows<BadRequest> { valoracionService.addValoracion(peticion, usuarioName) }
+
+        assertEquals("Tienes que comprar el libro para comentar.", ex.message)
+    }
+
+    @Test
+    fun `al editar cambian la nota y el texto, se marca como editada y se recalcula la media`() {
+        whenever(valoracionRepository.findById(valoracionId)).thenReturn(Optional.of(valoracionMock))
+        whenever(valoracionRepository.save(any<Valoracion>())).thenAnswer { it.arguments[0] }
+        whenever(libroRepository.findById(libroId)).thenReturn(Optional.of(libroMock))
+        whenever(valoracionRepository.findValoracionesByLibroId(libroId))
+            .thenReturn(Optional.of(listOf(valoracionMock.copy(valoracion = 2), valoracionMock.copy(valoracion = 5))))
+
+        val editada = valoracionService.editValoracion(valoracionId, ValoracionUpdate(2, " Peor al releerlo "), usuarioName)
+
+        assertEquals(valoracionMock.copy(valoracion = 2, comentario = "Peor al releerlo", editada = true), editada)
+        verify(valoracionRepository).save(editada)
+        assertEquals(3.5, libroMock.valoracionMedia)
+    }
+
+    @Test
+    fun `nadie puede editar la opinion de otra persona`() {
+        whenever(valoracionRepository.findById(valoracionId)).thenReturn(Optional.of(valoracionMock))
+
+        assertThrows<Forbidden> {
+            valoracionService.editValoracion(valoracionId, ValoracionUpdate(1, "Texto ajeno"), "user2")
+        }
+        verify(valoracionRepository, never()).save(any())
+    }
+
+    @Test
+    fun `al editar se aplican los mismos limites`() {
+        whenever(valoracionRepository.findById(valoracionId)).thenReturn(Optional.of(valoracionMock))
+
+        assertThrows<BadRequest> {
+            valoracionService.editValoracion(valoracionId, ValoracionUpdate(6, "Excelente"), usuarioName)
+        }
+        verify(valoracionRepository, never()).save(any())
+    }
+
+    @Test
+    fun `se puede borrar la opinion de un libro que ya no existe`() {
+        whenever(authentication.name).thenReturn(usuarioName)
+        whenever(usuarioRepository.findByUsername(usuarioName)).thenReturn(Optional.of(usuarioMock))
+        whenever(valoracionRepository.findById(valoracionId)).thenReturn(Optional.of(valoracionMock))
+        whenever(libroRepository.findById(libroId)).thenReturn(Optional.empty())
+
+        assertEquals("Valoración eliminada con éxito", valoracionService.deleteValoracion(valoracionId, authentication))
+    }
 }
