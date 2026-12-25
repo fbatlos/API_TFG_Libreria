@@ -1,7 +1,10 @@
 ﻿package com.es.aplicacion.service
 
+import com.es.aplicacion.dto.ValoracionRequest
+import com.es.aplicacion.dto.ValoracionUpdate
 import com.es.aplicacion.error.exception.BadRequest
 import com.es.aplicacion.error.exception.Conflict
+import com.es.aplicacion.error.exception.Forbidden
 import com.es.aplicacion.error.exception.NotFound
 import com.es.aplicacion.error.exception.UnauthorizedException
 import com.es.aplicacion.model.Valoracion
@@ -33,38 +36,50 @@ class ValoracionService(
             .orElseThrow { BadRequest("Libro no encontrado.") }
     }
 
-    fun addValoracion(valoracion: Valoracion): String {
-        usuarioRepository.findByUsername(valoracion.usuarioName)
+    /** [usuarioName] comes from the session, never from the request body. */
+    fun addValoracion(datos: ValoracionRequest, usuarioName: String): String {
+        usuarioRepository.findByUsername(usuarioName)
             .orElseThrow { BadRequest("Id Usuario no registrada.") }
 
-        val libro = libroRepository.findById(valoracion.libroid)
+        val libro = libroRepository.findById(datos.libroid)
             .orElseThrow { BadRequest("Libro no registrado.") }
 
-        val compra = compraRepository.findByUsuarioName(valoracion.usuarioName).filter {
-            it.items.map { it.libro._id }.contains(valoracion.libroid)
-        }
+        val comprado = compraRepository.findByUsuarioName(usuarioName)
+            .any { compra -> compra.items.any { it.libro._id == datos.libroid } }
 
-        if (compra.isEmpty()){
+        if (!comprado) {
             throw BadRequest("Tienes que comprar el libro para comentar.")
         }
 
-        if (valoracion.valoracion < 0 || valoracion.comentario.isEmpty()) {
-            throw BadRequest("Un valor no es válido.")
-        }
+        val comentario = validar(datos.valoracion, datos.comentario)
 
-        val yaValorado = valoracionRepository.findByLibroidAndUsuarioName(
-            valoracion.libroid,
-            valoracion.usuarioName
-        ).isPresent
+        val yaValorado = valoracionRepository.findByLibroidAndUsuarioName(datos.libroid, usuarioName).isPresent
 
         if (yaValorado) {
             throw Conflict("Ya has dado tu valoración a este libro.")
         }
 
-        valoracionRepository.save(valoracion)
+        valoracionRepository.save(Valoracion(null, datos.libroid, usuarioName, datos.valoracion, comentario))
         actualizarMediaLibro(libro._id!!)
 
         return "Valoración añadida con éxito"
+    }
+
+    fun editValoracion(valoracionId: String, datos: ValoracionUpdate, usuarioName: String): Valoracion {
+        val valoracion = valoracionRepository.findById(valoracionId)
+            .orElseThrow { NotFound("Valoración no encontrada.") }
+
+        if (valoracion.usuarioName != usuarioName) {
+            throw Forbidden("Solo puedes editar tus propias valoraciones.")
+        }
+
+        val comentario = validar(datos.valoracion, datos.comentario)
+        val editada = valoracionRepository.save(
+            valoracion.copy(valoracion = datos.valoracion, comentario = comentario, editada = true)
+        )
+        actualizarMediaLibro(valoracion.libroid)
+
+        return editada
     }
 
     fun deleteValoracion(valoracionId: String, authentication: Authentication): String {
@@ -95,9 +110,21 @@ class ValoracionService(
             .get()
     }
 
+    /** Returns the comment without surrounding spaces. */
+    private fun validar(nota: Int, comentario: String): String {
+        if (nota !in NOTAS) {
+            throw BadRequest("La nota debe estar entre ${NOTAS.first} y ${NOTAS.last}.")
+        }
+        val texto = comentario.trim()
+        if (texto.length !in LARGO_COMENTARIO) {
+            throw BadRequest("El comentario debe tener entre ${LARGO_COMENTARIO.first} y ${LARGO_COMENTARIO.last} caracteres.")
+        }
+        return texto
+    }
+
+    /** The book may have been removed from the catalog since it was reviewed. */
     private fun actualizarMediaLibro(libroId: String) {
-        val libro = libroRepository.findById(libroId)
-            .orElseThrow { NotFound("Libro no encontrado.") }
+        val libro = libroRepository.findById(libroId).orElse(null) ?: return
 
         val valoraciones = valoracionRepository.findValoracionesByLibroId(libroId).orElse(emptyList())
 
@@ -109,5 +136,10 @@ class ValoracionService(
 
         libro.valoracionMedia = BigDecimal(media).setScale(2, RoundingMode.HALF_UP).toDouble()
         libroRepository.save(libro)
+    }
+
+    private companion object {
+        val NOTAS = 1..5
+        val LARGO_COMENTARIO = 4..1000
     }
 }

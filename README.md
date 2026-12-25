@@ -15,7 +15,7 @@ Proyecto final de ciclo (TFG) de Francisco José Batista de los Santos.
 - **Usuarios:** registro y login con JWT, direcciones, favoritos, cesta y avatar. Roles `USER` y `ADMIN`.
 - **Libros:** listado público con filtros, búsqueda por texto y CRUD solo para administradores. Control de stock.
 - **Compras:** sesión de pago con Stripe, comprobación del estado, tickets de compra y descuento automático de stock.
-- **Valoraciones:** puntuación con comentario. Solo puede valorar quien compró el libro, y una vez por libro.
+- **Valoraciones:** nota de 1 a 5 con comentario, que el autor puede editar. Solo puede valorar quien compró el libro, y una vez por libro. El autor sale siempre de la sesión. [Diseño](docs/resenas.md).
 - **Soporte:** tickets de duda entre usuario y administrador.
 
 ## Stack
@@ -28,7 +28,7 @@ Proyecto final de ciclo (TFG) de Francisco José Batista de los Santos.
 | Seguridad | Spring Security, OAuth2 Resource Server, JWT firmado con RSA |
 | Pagos | Stripe |
 | Documentación | springdoc OpenAPI y Swagger UI |
-| Pruebas | JUnit 5 y Mockito (68 tests) |
+| Pruebas | JUnit 5 y Mockito (78 tests) |
 | Despliegue | Docker y Render |
 
 ## Arquitectura
@@ -70,6 +70,7 @@ config       OpenAPI y Stripe
 | GET | `/valoracion/{libro_id}` | Valoraciones de un libro | Público |
 | POST | `/valoracion/add` | Valorar un libro comprado | Usuario |
 | GET | `/valoracion/mis-valoraciones` | Mis valoraciones | Usuario |
+| PUT | `/valoracion/{id}` | Editar mi valoración | Usuario |
 | DELETE | `/valoracion/eliminar/{id}` | Borrar valoración | Usuario |
 | GET | `/avatar/allAvatares` | Listar avatares | Usuario |
 | GET | `/avatar/miAvatar/{id}` | Obtener avatar | Usuario |
@@ -122,7 +123,7 @@ La API queda en `http://localhost:8080` y Swagger en `/swagger-ui/index.html`.
 ./gradlew test
 ```
 
-68 pruebas unitarias sobre los servicios de usuarios, libros, compras, valoraciones y avatares. GitHub Actions compila el proyecto y las ejecuta en cada PR y en cada push a `main`.
+78 pruebas sobre los servicios de usuarios, libros, compras, valoraciones y avatares. Las de valoraciones pasan también por los filtros de seguridad, con un token firmado. GitHub Actions compila el proyecto y las ejecuta en cada PR y en cada push a `main`.
 
 ![Tests de usuario](src/main/resources/imagenes/testUsuario.png)
 ![Tests de compra](src/main/resources/imagenes/testCompra.png)

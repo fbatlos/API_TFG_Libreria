@@ -25,5 +25,8 @@ data class Valoracion(
     val comentario: String,
 
     @Schema(description = "Fecha y hora en que se realizó la valoración", example = "2025-06-07T12:34:56")
-    val fecha: LocalDateTime = LocalDateTime.now()
+    val fecha: LocalDateTime = LocalDateTime.now(),
+
+    @Schema(description = "Indica si el autor la ha modificado después de publicarla", example = "false")
+    val editada: Boolean = false
 )
